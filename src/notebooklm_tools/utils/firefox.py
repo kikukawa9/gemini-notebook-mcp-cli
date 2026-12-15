@@ -14,7 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from notebooklm_tools.core.exceptions import AuthenticationError
-from notebooklm_tools.utils.config import get_base_url, get_firefox_profile_dir
+from notebooklm_tools.utils.config import (
+    get_base_url,
+    get_firefox_profile_dir,
+    is_google_cookie_host,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -58,11 +62,6 @@ def ensure_firefox_available() -> str:
     return firefox
 
 
-def _is_google_cookie_host(host: str) -> bool:
-    normalized = host.lstrip(".").lower()
-    return normalized == "google.com" or normalized.endswith(".google.com")
-
-
 def _read_google_cookies(profile_dir: Path) -> list[dict[str, Any]]:
     """Snapshot Firefox's cookie store so it can be read while Firefox is open."""
     cookie_db = profile_dir / "cookies.sqlite"
@@ -95,7 +94,7 @@ def _read_google_cookies(profile_dir: Path) -> list[dict[str, Any]]:
             "httpOnly": bool(is_http_only),
         }
         for name, value, host, path, expiry, is_secure, is_http_only in rows
-        if isinstance(host, str) and _is_google_cookie_host(host)
+        if isinstance(host, str) and is_google_cookie_host(host)
     ]
 
 

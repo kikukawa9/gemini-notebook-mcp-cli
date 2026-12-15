@@ -74,6 +74,17 @@ _ALLOWED_BASE_HOSTS = {
 }
 
 
+def is_google_cookie_host(host: str) -> bool:
+    """Return True if a cookie domain belongs to google.com.
+
+    Used to keep only Google cookies when reading a browser's cookie store,
+    so cookies from other sites visited in the login browser are never
+    persisted or replayed.
+    """
+    normalized = host.lstrip(".").lower()
+    return normalized == "google.com" or normalized.endswith(".google.com")
+
+
 def get_base_url(profile_host: str | None = None) -> str:
     """Get the NotebookLM base URL.
 
