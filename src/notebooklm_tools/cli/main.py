@@ -5,7 +5,7 @@ import logging
 import os
 from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any, NamedTuple, TypeVar
+from typing import Any, NamedTuple, NoReturn, TypeVar
 
 import typer
 
@@ -250,6 +250,20 @@ def _choose_1_or_2() -> int:
         console.print("Please enter 1 or 2.")
 
 
+def _refuse_implicit_plain(reason: str) -> NoReturn:
+    """Stop instead of silently saving a login as a plain file.
+
+    Plain storage is only used when explicitly requested (--storage file,
+    NLM_AUTH_STORAGE=file, or answering "2" at the prompt).
+    """
+    console.print(f"[red]Error:[/red] {reason}")
+    console.print(
+        "Refusing to save the login as a plain file without being asked to. "
+        "Pass --storage file (or set NLM_AUTH_STORAGE=file) to allow it."
+    )
+    raise typer.Exit(1)
+
+
 def _choose_storage_mode(profile: str, storage_flag: str | None) -> StorageChoice:
     """Decide plain vs protected BEFORE the browser opens. Writes nothing to disk."""
     from notebooklm_tools.services import auth_storage as st
@@ -303,16 +317,22 @@ def _choose_storage_mode(profile: str, storage_flag: str | None) -> StorageChoic
     if exists or env:
         return StorageChoice(str(current), False, not exists)
     if not _is_terminal() or not st.is_desktop_session():
-        return StorageChoice("file", False, True)
+        # Non-interactive: protect without asking when possible, never fall back to plain.
+        if st.protected_name_problem(profile):
+            _refuse_implicit_plain(
+                f"The name '{profile}' can't be used for protected storage "
+                "(letters, numbers, - _ . only)."
+            )
+        if not st.keystore_available():
+            _refuse_implicit_plain("Your OS keystore is locked or unavailable.")
+        return StorageChoice("protected", False, True)
     if st.protected_name_problem(profile):
         suggestion = st.suggest_protected_name(profile)
         if suggestion is None:
-            console.print(
-                f"[dim]The name '{profile}' can't be used for protected storage "
-                "(use letters, numbers, - _ . only), so this login will be saved as a "
-                "plain file.[/dim]"
+            _refuse_implicit_plain(
+                f"The name '{profile}' can't be used for protected storage "
+                "(letters, numbers, - _ . only). Pick another --profile name."
             )
-            return StorageChoice("file", False, True)
         console.print(
             f"\n[bold]The name '{profile}' can't be used with protected storage[/bold] "
             "(letters, numbers, - _ . only)."
@@ -325,11 +345,7 @@ def _choose_storage_mode(profile: str, storage_flag: str | None) -> StorageChoic
         if answer == 2:
             return StorageChoice("file", True, True)
         if not st.keystore_available():
-            console.print(
-                "Your OS keystore isn't available right now, so this login will be saved as a "
-                "plain file. You can protect it later with: nlm setup"
-            )
-            return StorageChoice("file", False, True)
+            _refuse_implicit_plain("Your OS keystore isn't available right now.")
         console.print(f"Using profile name '{suggestion}'.")
         return StorageChoice("protected", True, True, suggestion)
 
@@ -340,11 +356,7 @@ def _choose_storage_mode(profile: str, storage_flag: str | None) -> StorageChoic
     console.print("  2) Plain file - simple, readable by anything on this computer")
     answer = _choose_1_or_2()
     if answer == 1 and not st.keystore_available():
-        console.print(
-            "Your OS keystore isn't available right now, so this login will be saved as a "
-            "plain file. You can protect it later with: nlm setup"
-        )
-        return StorageChoice("file", False, True)
+        _refuse_implicit_plain("Your OS keystore isn't available right now.")
     return StorageChoice("protected" if answer == 1 else "file", True, True)
 
 
