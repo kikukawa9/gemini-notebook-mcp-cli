@@ -7,7 +7,7 @@ import urllib.request
 from typing import Any, cast
 
 from notebooklm_tools import __version__
-from notebooklm_tools.utils.versioning import is_newer_version
+from notebooklm_tools.utils.versioning import is_newer_version, update_check_disabled
 
 from ._utils import logged_tool
 
@@ -21,8 +21,10 @@ def _fetch_latest_pypi_version() -> str | None:
     """Fetch the latest version from PyPI.
 
     Returns:
-        Latest version string or None if fetch fails.
+        Latest version string or None if fetch fails or update checks are disabled.
     """
+    if update_check_disabled():
+        return None
     try:
         url = "https://pypi.org/pypi/notebooklm-mcp-cli/json"
         req = urllib.request.Request(url, headers={"User-Agent": "notebooklm-mcp-cli"})
