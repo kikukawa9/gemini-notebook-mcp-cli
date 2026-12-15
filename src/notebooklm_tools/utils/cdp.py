@@ -82,6 +82,7 @@ from notebooklm_tools.utils.config import (  # noqa: E402
     get_enterprise_location,
     get_enterprise_project_id,
     get_home_dir,
+    is_google_cookie_host,
 )
 
 __all__ = [
@@ -1418,16 +1419,23 @@ def execute_cdp_command(
 
 
 def get_page_cookies(ws_url: str) -> list[dict]:
-    """Get all cookies for the page via CDP.
+    """Get the browser's Google cookies via CDP.
 
     This is the key function that avoids keychain access!
-    Uses Network.getAllCookies CDP command to get cookies for all domains.
+    Network.getAllCookies returns cookies for every domain in the browser
+    profile, so the result is filtered to google.com hosts. Cookies from
+    other sites visited in the login browser are never persisted or sent
+    to NotebookLM.
 
     Returns:
         List of cookie objects (dicts) including name, value, domain, path, etc.
     """
     result = execute_cdp_command(ws_url, "Network.getAllCookies")
-    return result.get("cookies", [])
+    return [
+        cookie
+        for cookie in result.get("cookies", [])
+        if isinstance(cookie.get("domain"), str) and is_google_cookie_host(cookie["domain"])
+    ]
 
 
 def get_page_html(ws_url: str) -> str:
