@@ -31,10 +31,18 @@ DRIVE_MIME_TYPES = {
 
 def _validate_file_path_allowlist(file_path: str) -> None:
     configured_dirs = os.environ.get("NOTEBOOKLM_ALLOWED_FILE_DIRS", "")
-    if not configured_dirs:
-        return
+    if not configured_dirs.strip(os.pathsep + " "):
+        # Fail closed: without an allowlist, any readable local file (SSH keys,
+        # credentials, ...) could be uploaded, e.g. by a prompt-injected agent.
+        raise ValidationError(
+            "Local file uploads are disabled. Set NOTEBOOKLM_ALLOWED_FILE_DIRS to the "
+            "directories files may be uploaded from (separated by os.pathsep)."
+        )
 
-    resolved_path = Path(file_path).expanduser().resolve()
+    try:
+        resolved_path = Path(file_path).expanduser().resolve()
+    except (OSError, RuntimeError) as exc:
+        raise ValidationError(f"Could not resolve file path '{file_path}': {exc}") from exc
     allowed_dirs = [
         Path(directory).expanduser().resolve()
         for directory in configured_dirs.split(os.pathsep)

@@ -21,6 +21,15 @@ from notebooklm_tools.services.sources import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _allow_all_file_uploads(monkeypatch):
+    """Local uploads fail closed without an allowlist; allow everything by default here.
+
+    Tests that exercise the allowlist itself override this with setenv/delenv.
+    """
+    monkeypatch.setenv("NOTEBOOKLM_ALLOWED_FILE_DIRS", os.sep)
+
+
 @pytest.fixture
 def mock_client():
     client = MagicMock()
@@ -123,14 +132,17 @@ class TestAddSource:
         assert result["source_type"] == "file"
         assert result["source_id"] == "src-4"
 
-    def test_add_file_source_is_unrestricted_without_allowlist(self, mock_client, monkeypatch):
-        monkeypatch.delenv("NOTEBOOKLM_ALLOWED_FILE_DIRS", raising=False)
+    @pytest.mark.parametrize("value", [None, "", os.pathsep])
+    def test_add_file_source_is_rejected_without_allowlist(self, mock_client, monkeypatch, value):
+        if value is None:
+            monkeypatch.delenv("NOTEBOOKLM_ALLOWED_FILE_DIRS", raising=False)
+        else:
+            monkeypatch.setenv("NOTEBOOKLM_ALLOWED_FILE_DIRS", value)
 
-        add_source(mock_client, "nb-1", "file", file_path="/outside/doc.pdf")
+        with pytest.raises(ValidationError, match="Local file uploads are disabled"):
+            add_source(mock_client, "nb-1", "file", file_path="/outside/doc.pdf")
 
-        mock_client.add_file.assert_called_once_with(
-            "nb-1", "/outside/doc.pdf", wait=False, wait_timeout=120.0
-        )
+        mock_client.add_file.assert_not_called()
 
     def test_add_file_source_rejects_path_outside_configured_allowlist(
         self, mock_client, monkeypatch, tmp_path
@@ -263,15 +275,13 @@ class TestAddSource:
         assert "machine running nlm or the MCP server" in error.hint
         assert str(requested_path) in error.hint
 
-    def test_add_file_source_error_does_not_resolve_path_again(self, mock_client):
+    def test_add_file_source_unresolvable_path_is_rejected_before_upload(self, mock_client):
         requested_path = "~missing-user/document.pdf"
-        mock_client.add_file.side_effect = RuntimeError("upload failed")
 
-        with pytest.raises(ServiceError) as exc_info:
+        with pytest.raises(ValidationError, match="Could not resolve file path"):
             add_source(mock_client, "nb-1", "file", file_path=requested_path)
 
-        assert exc_info.value.user_message == "Could not add file source: upload failed"
-        assert requested_path in (exc_info.value.hint or "")
+        mock_client.add_file.assert_not_called()
 
     def test_invalid_source_type(self, mock_client):
         with pytest.raises(ValidationError, match="Unknown source type"):

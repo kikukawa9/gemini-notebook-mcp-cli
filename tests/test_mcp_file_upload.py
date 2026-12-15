@@ -1,8 +1,20 @@
 """Tests for MCP file upload functionality via consolidated source_add."""
 
+import os
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _allow_all_file_uploads(monkeypatch):
+    """Local uploads fail closed without an allowlist; allow everything by default here.
+
+    Tests that exercise the allowlist itself override this with setenv/delenv.
+    """
+    monkeypatch.setenv("NOTEBOOKLM_ALLOWED_FILE_DIRS", os.sep)
 
 
 class TestMCPSourceAddFile:
