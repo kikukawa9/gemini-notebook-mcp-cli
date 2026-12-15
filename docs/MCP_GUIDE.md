@@ -482,6 +482,7 @@ pipeline(action="run", notebook_id="abc", pipeline_name="ingest-and-podcast", in
 | `NOTEBOOKLM_LOCATION` | Enterprise location/multi-region (`global`, `us`, or `eu`; default: `global`) |
 | `NOTEBOOKLM_DOWNLOAD_DIR` | Directory MCP artifact downloads are confined to. Unset defaults to `~/Downloads/gemini-notebook`, or `~/.notebooklm-mcp-cli/downloads/` where no `~/Downloads` exists. Also bounds CLI downloads when set. |
 | `NOTEBOOKLM_ALLOWED_FILE_DIRS` | Optional OS-separated list of directories allowed for local file sources. Unset means unrestricted. |
+| `NOTEBOOKLM_NO_UPDATE_CHECK` | Set to `1` to skip the PyPI version lookup (CLI update notice, `--version`, MCP `server_info`). No request is sent to pypi.org. |
 | `NOTEBOOKLM_DISABLED_GROUPS` | Comma-separated tool groups to hide (see [Selective tool exposure](#selective-tool-exposure)) |
 | `NOTEBOOKLM_DISABLED_TOOLS` | Comma-separated individual tools to hide |
 | `NOTEBOOKLM_ENABLED_TOOLS` | Comma-separated tools to re-enable, overriding the two above |

@@ -13,7 +13,7 @@ from notebooklm_tools import __version__
 from notebooklm_tools.services.auth import AuthManager
 from notebooklm_tools.services.client import NotebookLMClient
 from notebooklm_tools.utils.config import get_config, get_storage_dir
-from notebooklm_tools.utils.versioning import is_newer_version
+from notebooklm_tools.utils.versioning import is_newer_version, update_check_disabled
 
 
 def make_console(**kwargs) -> "Console":
@@ -182,6 +182,8 @@ def _save_version_cache(latest_version: str) -> None:
 
 def _fetch_latest_version() -> str | None:
     """Fetch latest version from PyPI with 2 second timeout."""
+    if update_check_disabled():
+        return None
     try:
         url = "https://pypi.org/pypi/notebooklm-mcp-cli/json"
         req = urllib.request.Request(url, headers={"User-Agent": "notebooklm-mcp-cli"})
